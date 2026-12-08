@@ -6,6 +6,7 @@ Define the default community health files the tilr-dev organization repository p
 ## Requirements
 
 ### Requirement: Organization-wide defaults
+**ID**: community-health-organization-wide-defaults
 The repository SHALL keep at its root the default `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `PULL_REQUEST_TEMPLATE.md` and the `ISSUE_TEMPLATE/` issue forms, so that GitHub shows them in every tilr-dev repository that has no file of its own with the same name.
 
 #### Scenario: Repository without its own file
@@ -17,6 +18,7 @@ The repository SHALL keep at its root the default `CONTRIBUTING.md`, `SECURITY.m
 - **THEN** GitHub shows that repository's file and not the default
 
 ### Requirement: Licenses are per repository
+**ID**: community-health-licenses-are-per-repository
 The repository MUST NOT be relied on for licenses: each tilr-dev repository SHALL carry its own `LICENSE-*` files, and `README.md` says so.
 
 #### Scenario: Repository without license files
@@ -24,6 +26,7 @@ The repository MUST NOT be relied on for licenses: each tilr-dev repository SHAL
 - **THEN** it has no license from this repository either
 
 ### Requirement: Private vulnerability reports
+**ID**: community-health-private-vulnerability-reports
 `SECURITY.md` SHALL ask reporters not to use public issues, pull requests or discussions, and to report through GitHub's private vulnerability reporting in the repository's Security tab; the issue forms' contact links SHALL point security problems to `SECURITY.md`.
 
 #### Scenario: Reporter opens a new issue
@@ -35,6 +38,7 @@ The repository MUST NOT be relied on for licenses: each tilr-dev repository SHAL
 - **THEN** it states that fixes go into the latest release
 
 ### Requirement: Issue forms and pull request template
+**ID**: community-health-issue-forms-and-pull-request-template
 The default issue forms SHALL be a bug report labelled `bug` and an idea or feature labelled `enhancement`, with blank issues allowed; the default pull request template SHALL ask for a Conventional Commit title, what changes and why with the linked issue, and a checklist of local checks, tests and one topic per pull request.
 
 #### Scenario: Bug report

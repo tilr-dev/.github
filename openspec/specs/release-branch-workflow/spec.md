@@ -6,6 +6,7 @@ Define the reusable release branch workflow this repository provides to the rele
 ## Requirements
 
 ### Requirement: Shared release branch orchestration
+**ID**: release-branch-workflow-shared-release-branch-orchestration
 `tilr-dev/.github/.github/workflows/release-branch.yml` SHALL select release metadata and publish GitHub releases for the calling repository. Callers pin the workflow to an immutable commit and retain artifact builds and publication in their own repositories.
 
 #### Scenario: A release branch is pushed
@@ -38,6 +39,7 @@ Define the reusable release branch workflow this repository provides to the rele
 - **THEN** no new candidate or candidate build is produced
 
 ### Requirement: Release workflow contract
+**ID**: release-branch-workflow-release-workflow-contract
 The reusable workflow SHALL accept an immutable implementation SHA, require a bot token as a secret, and expose `tag`, `version` and `is_rc` as string outputs. Empty tag and version SHALL indicate there is nothing to build. The shared implementation SHALL carry an integration suite using local Git repositories and a controlled GitHub CLI substitute.
 
 #### Scenario: Caller consumes metadata
