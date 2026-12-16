@@ -24,18 +24,17 @@ gitleaks git --redact --no-banner --exit-code 1 --log-opts=HEAD .
 python3 scripts/test_gitleaks_workflow.py
 ```
 
-## Shared release branch workflow
+## Shared release workflow
 
-`tilr-dev/.github/.github/workflows/release-branch.yml@<commit>` selects a release tag
-and creates its GitHub Release. Call it on branch pushes to `release/**` and tag pushes
-matching `v*` with `v*-rc.*` excluded. Only `release/X.Y` and stable `vX.Y.Z` refs are accepted (numeric components,
-no leading zeroes). The caller job needs `contents: read`.
+wf-green pushes stable tags (`vX.Y.Z`) and release candidate tags (`vX.Y.Z-rc.N`)
+on `main`. Call `tilr-dev/.github/.github/workflows/release-branch.yml` for both
+kinds of tag. The workflow publishes a GitHub Release for the exact tag pushed.
+It never creates a tag or assigns a candidate number. The caller needs `contents: read`.
 
 ```yaml
 on:
   push:
-    branches: ['release/**']
-    tags: ['v*', '!v*-rc.*']
+    tags: ['v*']
 
 jobs:
   release:
@@ -48,9 +47,6 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.TILR_BOT_PRIVATE_KEY }}
 ```
-
-The caller trigger must exclude `vX.Y.Z-rc.N` tags. CI creates them with the tilr-bot
-App token, so including them would re-enter the workflow and fail stable-tag validation.
 
 | Input | Meaning |
 | --- | --- |
@@ -65,24 +61,25 @@ are configured separately.
 
 | Output | Meaning |
 | --- | --- |
-| `tag` | Stable `vX.Y.Z` or candidate `vX.Y.Z-rc.N`; empty when no build should run |
-| `version` | `tag` without its leading `v`, or empty |
+| `tag` | Stable `vX.Y.Z` or candidate `vX.Y.Z-rc.N` |
+| `version` | `tag` without its leading `v` |
 | `is_rc` | String `true` for a candidate, otherwise `false` |
 
-A branch push selects one patch above the highest stable tag on that line, or patch zero
-when there are no stable tags. Candidate numbers start at one and increase numerically.
-A rerun reuses the commit's candidate even if a newer stable tag now exists. A branch
-commit already carrying a stable tag on its line produces empty tag/version and no
-candidate. Lightweight and annotated tags are supported. Missing prereleases are created
-on rerun; existing releases are reused.
+The workflow rejects branch pushes and malformed tags. Each numeric component
+must be decimal with no leading zeroes. Lightweight and annotated tags are valid.
+Before contacting GitHub to publish, the workflow checks that the tag resolves to
+the pushed commit and that the commit is the tip or an ancestor of `origin/main`.
 
-A stable tag push must point at a commit contained in the matching `release/X.Y` branch.
-Missing branches, a different line or unrelated history fail before any tag or release
-mutation. Stable releases use GitHub-generated notes starting at the highest previous
-stable tag on the line, or the highest previous stable tag overall if the line has none.
-The current tag and higher versions are excluded from that baseline. The first release
-omits the notes start tag. Stable tags are created by an admin; CI creates RC tags with
-tilr-bot. Configure repository release-tag rulesets accordingly after adoption.
+Only the highest tag of each kind in the repository can be published. Stable tags
+are compared by major, minor and patch. Candidates are compared separately by the
+same fields, then by candidate number. All comparisons are numeric, so
+`v1.2.3-rc.10` supersedes `v1.2.3-rc.9` and neither affects stable tag selection.
+Reruns repeat these checks and reuse an existing release if the tag still qualifies.
+
+A candidate tag produces a prerelease. A stable tag produces a regular release
+with GitHub-generated notes starting at the highest previous stable tag on the
+same major and minor line, or the highest previous stable tag overall if the line
+has none. The first stable release omits the notes start tag.
 
 The reusable job serializes release selection and creation for the caller repository
 with `cancel-in-progress: false` and `queue: max` (up to 100 pending jobs). Keep any
@@ -90,7 +87,7 @@ caller release concurrency serialized with `queue: max` too,
 using a different group from the reusable job. Callers build nonempty `outputs.tag`,
 attach archives and checksums, and retain signing and publication. Gate stable-only
 publication on a nonempty tag and `is_rc == 'false'`. A failed build can leave a release
-without assets until rerun. Publication steps should support reruns.
+without assets. Publication steps should support reruns while the tag is still eligible.
 
 Update `uses` and `workflow-sha` together. Reusable workflows run in the caller's GitHub
 context, so the explicit implementation pin selects the separate shared checkout; full

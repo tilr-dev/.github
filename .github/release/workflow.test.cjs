@@ -8,8 +8,9 @@ const workflow = readFileSync(join(__dirname, '../workflows/release-branch.yml')
 const validation = workflow.split('        run: |\n')[1].split('      - uses:')[0]
   .split('\n').map(line => line.replace(/^          /, '')).join('\n');
 
-test('documented caller accepts stable tags and excludes bot-created RC tags', () => {
+test('documented caller accepts stable and RC tags only on tag pushes', () => {
   const readme = readFileSync(join(__dirname, '../../README.md'), 'utf8');
+  assert.doesNotMatch(readme, /^    branches:/m);
   const patterns = JSON.parse(readme.match(/^    tags: (\[.*\])$/m)[1].replaceAll("'", '"'));
   // These filters use only '*' globs, which Bash case patterns also support.
   const accepts = tag => spawnSync('bash', ['-c', `
@@ -26,18 +27,17 @@ test('documented caller accepts stable tags and excludes bot-created RC tags', (
   for (const version of ['0.0.0', '1.2.3', '10.20.30']) {
     assert.ok(accepts(`v${version}`), `stable v${version} must trigger a release`);
     for (const n of [1, 2, 10]) {
-      assert.ok(!accepts(`v${version}-rc.${n}`), `bot-created v${version}-rc.${n} must not re-enter the workflow`);
+      assert.ok(accepts(`v${version}-rc.${n}`), `v${version}-rc.${n} must trigger a prerelease`);
     }
   }
 });
 
 test('workflow entry validation agrees with runner and rejects malformed events before checkout', () => {
-  const base = { EVENT: 'push', REF_TYPE: 'branch', REF_NAME: 'release/1.2', WORKFLOW_SHA: 'a'.repeat(40) };
-  for (const extra of [{}, { REF_TYPE: 'tag', REF_NAME: 'v1.2.3' }, { REF_NAME: 'release/next' },
-    { REF_NAME: 'release/01.2' }, { REF_NAME: 'release/1.2.3' }, { REF_NAME: 'release/1.2\n' },
-    { REF_TYPE: 'tag', REF_NAME: 'v1.2.3-rc.1' }, { REF_TYPE: 'tag', REF_NAME: 'v01.2.3' },
-    { REF_TYPE: 'tag', REF_NAME: 'v1.2' }, { REF_TYPE: 'invalid' }, { EVENT: 'workflow_dispatch' },
-    { WORKFLOW_SHA: 'main' }, { REF_NAME: 'release/1.2; touch /tmp/unexpected' }]) {
+  const base = { EVENT: 'push', REF_TYPE: 'tag', REF_NAME: 'v1.2.3', WORKFLOW_SHA: 'a'.repeat(40) };
+  for (const extra of [{}, { REF_NAME: 'v1.2.3-rc.10' }, { REF_TYPE: 'branch', REF_NAME: 'release/1.2' },
+    { REF_TYPE: 'branch' }, { REF_NAME: 'v1.2.3-rc.01' }, { REF_NAME: 'v1.2.3-rc.' },
+    { REF_NAME: 'v01.2.3' }, { REF_NAME: 'v1.2' }, { REF_TYPE: 'invalid' }, { EVENT: 'workflow_dispatch' },
+    { WORKFLOW_SHA: 'main' }, { REF_NAME: 'v1.2.3; touch /tmp/unexpected' }]) {
     const env = { ...base, ...extra };
     let valid = true;
     try { validate(env); } catch { valid = false; }

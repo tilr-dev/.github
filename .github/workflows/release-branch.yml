@@ -17,7 +17,7 @@ on:
         required: true
     outputs:
       tag:
-        description: Stable or candidate tag, empty when nothing should be built
+        description: Pushed stable or candidate tag
         value: ${{ jobs.release.outputs.tag }}
       version:
         description: Selected tag without the v prefix
@@ -51,10 +51,10 @@ jobs:
         shell: bash
         run: |
           [[ $EVENT == push ]] || { echo '::error::release workflow requires a push event'; exit 1; }
-          if [[ $REF_TYPE == branch ]]; then
-            [[ $REF_NAME =~ ^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo '::error::release branches are named release/X.Y'; exit 1; }
-          elif [[ $REF_TYPE != tag || ! $REF_NAME =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo '::error::stable tags are named vX.Y.Z'
+          number='(0|[1-9][0-9]*)'
+          pattern="^v$number\\.$number\\.$number(-rc\\.$number)?$"
+          if [[ $REF_TYPE != tag || ! $REF_NAME =~ $pattern ]]; then
+            echo '::error::release tags are named vX.Y.Z or vX.Y.Z-rc.N'
             exit 1
           fi
           [[ $WORKFLOW_SHA =~ ^[0-9a-f]{40}$ ]] || { echo '::error::workflow-sha must be an immutable commit'; exit 1; }
@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: '24'
       - id: release
-        name: Select metadata and publish GitHub release
+        name: Validate tag and publish GitHub release
         working-directory: caller
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

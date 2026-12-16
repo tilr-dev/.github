@@ -1,51 +1,67 @@
 # release-branch-workflow Specification
 
 ## Purpose
-Define the reusable release branch workflow this repository provides to the release workflows of the organization's repositories: release branch validation, release-please on the pushed release line, release candidate tagging, and the release metadata callers build and publish from.
+Define how the shared workflow validates stable and candidate tags on the calling repository’s main branch, publishes GitHub releases and returns build metadata to callers.
 
 ## Requirements
 
 ### Requirement: Shared release branch orchestration
 **ID**: release-branch-workflow-shared-release-branch-orchestration
-`tilr-dev/.github/.github/workflows/release-branch.yml` SHALL select release metadata and publish GitHub releases for the calling repository. Callers pin the workflow to an immutable commit and retain artifact builds and publication in their own repositories.
+`tilr-dev/.github/.github/workflows/release-branch.yml` SHALL publish GitHub releases only for pushes of existing stable or candidate tags in the calling repository. It MUST verify the tag before publication and never create tags or assign candidate numbers.
 
 #### Scenario: A release branch is pushed
-- **WHEN** a push to `release/X.Y` invokes the workflow
-- **THEN** the pushed commit receives `vX.Y.Z-rc.N`, where Z is one more than the highest stable patch on the line, or zero when the line has no stable tags
-- **AND** N is one more than the highest candidate number for that version, starting at one
-- **AND** a GitHub prerelease is created without a release PR
-
-#### Scenario: Another push and a rerun
-- **WHEN** another commit is pushed on the same release line
-- **THEN** it receives the next candidate number
-- **AND** rerunning a commit already tagged as a candidate reuses its tag and existing prerelease
-
-#### Scenario: A stable release is created
-- **WHEN** a push of `vX.Y.Z` invokes the workflow and its commit is an ancestor of `release/X.Y`
-- **THEN** a non-prerelease GitHub Release is created with automatically generated notes
-- **AND** the notes start from the highest previous stable tag on that line, falling back to the highest previous stable tag overall when the line has none
-- **AND** rerunning reuses the existing release
+- **WHEN** a caller invokes the workflow on a branch push intended to produce a candidate
+- **THEN** the workflow rejects the push before checkout and produces no candidate
 
 #### Scenario: Invalid branch
-- **WHEN** a branch named `release/next` invokes the workflow
-- **THEN** it fails with `release branches are named release/X.Y` before tagging or publishing
+- **WHEN** a branch has a name that looks like a valid stable or candidate tag
+- **THEN** a push to that branch still fails before checkout
+
+#### Scenario: Event and tag validation
+- **WHEN** the event is not a tag push, including any branch push, or the tag does not match `vX.Y.Z` or `vX.Y.Z-rc.N` with decimal components without leading zeroes
+- **THEN** the workflow fails before checkout
 
 #### Scenario: Invalid stable tag
-- **WHEN** the tag is not exactly `vX.Y.Z`, the matching release branch does not exist, or the tagged commit is not an ancestor of that branch
-- **THEN** the workflow fails before any tag or release mutation
+- **WHEN** the pushed stable tag is missing from the caller checkout
+- **THEN** the workflow fails before looking up or creating a release
+
+#### Scenario: The tag must identify a commit on main
+- **WHEN** a lightweight or annotated tag of either kind does not resolve to the pushed commit, or that commit is neither the tip nor an ancestor of `origin/main`
+- **THEN** the workflow fails before looking up or creating a release
+
+#### Scenario: The highest tag of each kind wins
+- **WHEN** a higher valid tag of the same kind exists anywhere in the repository
+- **THEN** the workflow fails before looking up or creating a release
+- **AND** it compares major, minor and patch numerically in order, followed by candidate number for candidates only
+- **AND** stable and candidate tags are ranked independently
+
+#### Scenario: A candidate is published
+- **WHEN** an eligible `vX.Y.Z-rc.N` tag has no release
+- **THEN** the workflow creates a GitHub prerelease for that exact tag
+
+#### Scenario: A stable release is created
+- **WHEN** an eligible `vX.Y.Z` tag has no release
+- **THEN** the workflow creates a regular GitHub release with automatically generated notes
+- **AND** the notes start at the highest previous stable tag with the same major and minor, falling back to the highest previous stable tag overall
+- **AND** the first stable release omits the notes start tag
 
 #### Scenario: A stable commit is rerun
-- **WHEN** the pushed branch commit already has a stable tag on its line, including an annotated tag
-- **THEN** no new candidate or candidate build is produced
+- **WHEN** the stable tag remains eligible and its release already exists
+- **THEN** the workflow returns the same stable metadata without creating a candidate or another release
+
+#### Scenario: Another push and a rerun
+- **WHEN** the workflow runs again for an existing release or prerelease
+- **THEN** it repeats all eligibility checks and reuses the release only if the tag still qualifies
 
 ### Requirement: Release workflow contract
 **ID**: release-branch-workflow-release-workflow-contract
-The reusable workflow SHALL accept an immutable implementation SHA, require a bot token as a secret, and expose `tag`, `version` and `is_rc` as string outputs. Empty tag and version SHALL indicate there is nothing to build. The shared implementation SHALL carry an integration suite using local Git repositories and a controlled GitHub CLI substitute.
+The reusable workflow SHALL accept an immutable implementation SHA and a bot app client ID, require the app private key as a secret, and expose `tag`, `version` and `is_rc` as string outputs. The shared implementation SHALL carry an integration suite using local Git repositories and a controlled GitHub CLI substitute.
 
 #### Scenario: Caller consumes metadata
-- **WHEN** the workflow publishes a stable release or selects a candidate
-- **THEN** tag and version identify that exact release and is_rc is true only for a candidate
-- **AND** the caller builds the returned tag using its own jobs
+- **WHEN** the workflow publishes or reuses a release
+- **THEN** `tag` is the exact pushed tag and `version` removes only its leading `v`
+- **AND** `is_rc` is `true` for a candidate and `false` for a stable release
+- **AND** the caller retains artifact builds and publication in its own jobs
 
 #### Scenario: Shared implementation is fetched
 - **WHEN** a caller invokes the workflow at a fixed commit
