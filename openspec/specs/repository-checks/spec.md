@@ -29,22 +29,6 @@ CI SHALL download its tools at fixed versions and verify them: actionlint and gi
 - **WHEN** a downloaded release archive does not match the digest in the workflow
 - **THEN** the job fails before running the tool
 
-### Requirement: Specification authorization
-**ID**: repository-checks-specification-authorization
-The workflow `.github/workflows/spec-change.yml` SHALL run the shared checker `spec_change.py` with component `github` on `pull_request_target` into `main`, loaded from `main`, with the checker and its merge helper downloaded from a fixed gitpm commit and verified against SHA-256 digests in the workflow, without checking out or executing candidate files; its job is named `spec-change`. On a merge queue group it SHALL report success without fetching or running anything.
-
-#### Scenario: Unauthorized edit of a requirement
-- **WHEN** a pull request from `task/TILR-<n>` modifies an existing requirement on `main` and the task has no matching spec-change grant by the owner for component `github`
-- **THEN** the `spec-change` check fails and lists the uncovered change
-
-#### Scenario: Branch outside the task scheme
-- **WHEN** a pull request into `main` comes from a branch not named `task/TILR-<n>`
-- **THEN** the `spec-change` check fails
-
-#### Scenario: Merge queue
-- **WHEN** a pull request that passed `spec-change` enters the merge queue
-- **THEN** the group's `spec-change` check passes without downloading the checker
-
 ### Requirement: CI scans secrets in the checked commit's history only
 **ID**: repository-checks-ci-scans-secrets-in-the-checked-commit-s-history-only
 The `gitleaks` CI check SHALL scan every commit reachable from the checked-out
