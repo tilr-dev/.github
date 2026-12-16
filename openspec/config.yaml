@@ -19,8 +19,7 @@ context: |
   messages are written in English. Discussions with the owner may be in Russian.
 
   CI gates (.github/workflows/ci.yml): `openspec validate --all --strict`, actionlint over
-  .github/workflows/, and gitleaks over the checked commit history. `spec-change`
-  (.github/workflows/spec-change.yml) authorizes edits of existing requirements.
+  .github/workflows/, and gitleaks over the checked commit history.
 
   Secrets: no tokens, keys or personal data in files, workflows or commit messages; a
   workflow takes secrets only from GitHub secrets, never inline.
